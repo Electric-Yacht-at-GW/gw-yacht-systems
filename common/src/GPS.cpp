@@ -1,64 +1,74 @@
 #include "GPS.hpp"
-#include <TinyGPSPlus.h>
 
-static TinyGPSPlus gps;
-static HardwareSerial* gps_port = nullptr;
 
-// Start the GPS
-bool GPS_Init (HardwareSerial& port) {
-  gps_port = &port;
-  port.begin(GPS_DEFAULT_BAUD);
-  return true:
+
+static const uint32_t MAX_AGE_MS = 2000;
+
+
+
+void GpsSensor::begin(HardwareSerial& port, uint32_t baud) {
+  port_ = &port;
+  port_->begin(baud);
 }
 
 
-// Feed a character to the library,  then return true when a valid sentence was parsed
-bool GPA_ProcessChar(char c) {
-  return gps.encode(c);
-}
 
-
-// Read everything waiting on the serial port and send it to the parser
-bool GPS_Update() {
-  if (gps_port == nullptr) {
+bool GpsSensor::update() {
+  if (port_ == nullptr) {
     return false;
   }
 
   bool got_sentence = false;
-  while (gps_port->available() > 0) {
-    if (GPS_ProcessChar((char)gps_port->read())) {
+  while (port_->avalable() > 0) {
+    if (gps_.encode(port_->read())) {
       got_sentence = true;
     }
   }
-
   return got_sentence;
 }
 
 
 
-// Copy the latest values out of the library into our struct
-// A fix only counts if the position is valid AND was updated recently
-bool GPS_GetLatestData (GPS_Data* out) {
-  if (out == nullptr) {
-    return false;
-  }
+bool GPSSensor::read(GpsData& data) {
+  bool fresh = gps_.location.isValid() && gps_.location.age() < MAX_AGE_MS;
 
-  bool fresh = gps.location.isValid() && gps.location.age() < GPS_MAX_AGE_MS;
-
-  out->has_fix = fresh;
-  out->latitude = gps.location.lat();
-  out->longitude = gps.location.lng();
-  out->altitude_meters = (float)gps.altitude.meters();
-  out->speed_knots = (float)gps.speed.knots();
-  out->course_degrees = (float)gps.course.deg();
-  out->satellites_used = (int)gps.satellites.value();
-
-  out->time.hours = gps.time.hour();
-  out->time.minutes = gps.time.minute();
-  out->time.seconds = gps.time.second();
-  out->time.milliseconds = gps.time.centisecond() * 10;
+  data.latitude = gps_.location.lat();
+  data.longitude = gps_.location.lng();
+  data.altitude = (float)gps_.altitude.meters();
+  data.speed_knots = (float)gps_.speed.knots();
+  data.course = (float)gps_.course.deg();
+  data.satellites = (int)gps_.satellites.value();
+  data.hours = gps_.time.hour();
+  data.minutes = gps_.time.minute();
+  data.seconds = gps_.time.second();
 
   return fresh;
+}
+
+static GpsSensor gps;
+void setup() {
+  gps.begin(Serial1);
+  Serial.println("GPS waiting for fix...");
+}
+
+void loop() {
+  gps.update();
+
+  GpsData d;
+  if (gps.read(d)) {
+    Serial.print("Latitude: "); 
+    Serial.println(d.latitude, 6);
+    Serial.print("Longitude: ");
+    Serial.println(d.longitude, 6);
+    Serial.print("Altitude: ");
+    Serial.println(d.altitude);
+    Serial.print("Satellites: ");
+    Serial.println(d.satellites);
+    Serial.print("Time: ");
+    Serial.print(d.hours);
+    Serial.print(":");
+    Serial.println(d.minute);
+  }
 }
 
 
@@ -67,34 +77,3 @@ bool GPS_GetLatestData (GPS_Data* out) {
 
 
 
-
-
-
-
-//buffer the NMEA string
-//take the max length of a string and add one to keep like feeding through
-
-//internal structure to hold the most recent data
-static GPS_Data 
-
-//internal functions
-//verify NMEA (between $ and *)
-static bool VerifyChecksum 
-//extract the hex at end
-//XOR all characters between
-//compare those with hex
-//return true if match
-
-//parse the NMEA
-static bool ParseNMEA{
-  if checksum fails return false
-  else split the string by commas
-take each of those fields and return the value from them
-...
-
-//public api
-GPS_Init defined
-
-GPS_ProcessChar defined
-
-GPS_GetLatestData defined
