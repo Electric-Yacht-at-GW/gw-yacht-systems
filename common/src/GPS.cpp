@@ -68,7 +68,10 @@ void loop() {
     Serial.print(d.hours);
     Serial.print(":");
     Serial.println(d.minute);
+  } else {
+    Serial.println("No fix yet");
   }
+  delay(200);
 }
 
 
